@@ -8,9 +8,11 @@ from fastapi import (
     Form,
     HTTPException,
     UploadFile,
+    WebSocketException,
     status,
 )
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from starlette.requests import HTTPConnection
 from faster_whisper.audio import decode_audio
 from httpx import ASGITransport, AsyncClient
 from numpy import float32
@@ -65,14 +67,30 @@ def get_kokoro_model_manager() -> KokoroModelManager:
 
 KokoroModelManagerDependency = Annotated[KokoroModelManager, Depends(get_kokoro_model_manager)]
 
-security = HTTPBearer()
+class ConnectionHTTPBearer(HTTPBearer):
+    """Keep bearer authentication enabled for both HTTP and WebSocket routes."""
+
+    async def __call__(self, connection: HTTPConnection) -> HTTPAuthorizationCredentials | None:
+        try:
+            return await super().__call__(connection)
+        except HTTPException:
+            if connection.scope['type'] == 'websocket':
+                raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from None
+            raise
+
+
+security = ConnectionHTTPBearer()
 
 
 async def verify_api_key(
-    config: ConfigDependency, credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)]
+    config: ConfigDependency,
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+    connection: HTTPConnection,
 ) -> None:
     assert config.api_key is not None
     if credentials.credentials != config.api_key.get_secret_value():
+        if connection.scope['type'] == 'websocket':
+            raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
 
@@ -166,13 +184,13 @@ def get_transcription_client() -> AsyncTranscriptions:
         )  # NOTE: "test" can be replaced with any other value
     else:
         http_client = AsyncClient(
-            base_url=f"{config.loopback_host_url}/v1",
+            base_url=f"{config.loopback_host_url or 'http://test'}/v1",
         )
     oai_client = AsyncOpenAI(
         http_client=http_client,
         api_key=config.api_key.get_secret_value() if config.api_key else "cant-be-empty",
         max_retries=0,
-        base_url=f"{config.loopback_host_url}/v1",
+        base_url=f"{config.loopback_host_url or 'http://test'}/v1",
     )
     return oai_client.audio.transcriptions
 

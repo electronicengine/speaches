@@ -1,0 +1,5 @@
+# Opt-in overlay after compose.cuda.yaml and compose.local.yaml.
+services:
+  speaches:
+    environment:
+      CHATTERBOX_TTS_URL: http://host.docker.internal:8004

@@ -50,7 +50,7 @@ def handle_session_update_event(ctx: SessionContext, event: SessionUpdateEvent) 
     if (
         event.session.turn_detection is not None
         and isinstance(event.session.turn_detection, TurnDetection)
-        and event.session.turn_detection.prefix_padding_ms != NOT_GIVEN
+        and 'prefix_padding_ms' in event.session.turn_detection.model_fields_set
     ):
         ctx.pubsub.publish_nowait(unsupported_field_error("session.turn_detection.prefix_padding_ms"))
 

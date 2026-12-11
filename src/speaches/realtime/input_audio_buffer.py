@@ -81,9 +81,11 @@ class InputAudioBuffer:
         if self.vad_state.audio_start_ms is None:
             return self.data
         else:
-            assert self.vad_state.audio_end_ms is not None
+            # A client may explicitly commit while VAD still considers speech
+            # active. In that case, transcribe up to the current buffer end.
+            end = self.vad_state.audio_end_ms
             return self.data[
-                self.vad_state.audio_start_ms * MS_SAMPLE_RATE : self.vad_state.audio_end_ms * MS_SAMPLE_RATE
+                self.vad_state.audio_start_ms * MS_SAMPLE_RATE : end * MS_SAMPLE_RATE if end is not None else self.size
             ]
 
 

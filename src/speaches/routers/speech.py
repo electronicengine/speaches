@@ -71,6 +71,23 @@ async def synthesize(  # noqa: C901, PLR0912
     body: CreateSpeechRequestBody,
     request: Request,
 ) -> Response | StreamingResponse:
+    from speaches.executors import chatterbox
+
+    if body.model == chatterbox.MODEL:
+        await asyncio.to_thread(whisper_model_manager.unload_idle_models)
+        return await chatterbox.speech(config, body.model_dump())
+
+    from speaches.executors.extra_tts import SPECS
+
+    if body.model in SPECS:
+        from speaches.executors.pocket import worker_speech
+
+        url_field, voices, _, _, _ = SPECS[body.model]
+        await asyncio.to_thread(whisper_model_manager.unload_idle_models)
+        # OpenAI-compatible PCM clients (including Verasist) assume 24 kHz
+        # when no sample rate is requested, regardless of the model's native rate.
+        return await worker_speech(config, {**body.model_dump(), 'sample_rate': body.sample_rate or 24000},
+            worker_url=getattr(config, url_field), voices=voices, model_name=body.model)
     if body.model == "Trendyol/Trendyol-TTS":
         from speaches.executors.pocket import worker_speech
 

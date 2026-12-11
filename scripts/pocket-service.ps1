@@ -1,14 +1,15 @@
 param(
     [ValidateSet('start', 'stop', 'status')][string]$Action = 'status',
     [ValidateSet('cpu', 'cuda')][string]$Device = 'cuda',
-    [ValidateSet('pocket', 'trendyol')][string]$Engine = 'pocket'
+    [ValidateSet('pocket', 'trendyol', 'anka', 'freya')][string]$Engine = 'pocket'
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $runtime = Join-Path $projectRoot ('.' + $Engine + '-runtime')
 $python = Join-Path $projectRoot '.pocket-venv/Scripts/python.exe'
 $script = Join-Path $PSScriptRoot ($Engine + '_tts_server.py')
-$port = if ($Engine -eq 'trendyol') { 8011 } else { 8010 }
+if ($Engine -in @('anka', 'freya')) { $script = Join-Path $PSScriptRoot 'extra_tts_server.py' }
+$port = @{ pocket=8010; trendyol=8011; anka=8013; freya=8014 }[$Engine]
 $pidFile = Join-Path $runtime 'worker.pid'
 New-Item -ItemType Directory -Force -Path $runtime | Out-Null
 $worker = $null
@@ -33,7 +34,9 @@ if ($Action -eq 'stop') {
 }
 if ($Action -eq 'start' -and -not $worker) {
     if (-not (Test-Path -LiteralPath $python)) { throw 'Run scripts/setup-pocket.ps1 first' }
-    $process = Start-Process -FilePath $python -ArgumentList @('"' + $script + '"', '--device', $Device) -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'stdout.log') -RedirectStandardError (Join-Path $runtime 'stderr.log') -PassThru
+    $workerArguments = @(('"' + $script + '"'), '--device', $Device)
+    if ($Engine -in @('anka', 'freya')) { $workerArguments += @('--engine', $Engine) }
+    $process = Start-Process -FilePath $python -ArgumentList $workerArguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtime 'stdout.log') -RedirectStandardError (Join-Path $runtime 'stderr.log') -PassThru
     $process.Id | Set-Content -LiteralPath $pidFile
     $worker = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.Id)"
 }

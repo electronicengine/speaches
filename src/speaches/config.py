@@ -87,6 +87,9 @@ class Config(BaseSettings):
     enable_ayaz_stt: bool = False
     pocket_tts_url: str | None = None
     trendyol_tts_url: str | None = None
+    anka_tts_url: str | None = None
+    freya_tts_url: str | None = None
+    chatterbox_tts_url: str | None = None
     enable_ui: bool = True
     """
     Whether to enable the Gradio UI. You may want to disable this if you want to minimize the dependencies and slightly improve the startup time.

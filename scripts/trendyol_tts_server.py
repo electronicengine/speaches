@@ -7,6 +7,7 @@ from pocket_tts_server import create_app
 import torch
 import uvicorn
 from voxcpm import VoxCPM
+from native_gpu import gpu_lease
 
 MODEL_ID = "Trendyol/Trendyol-TTS"
 MODEL_PATH = Path("H:/workspace/tts-test/models/Trendyol-TTS")
@@ -16,12 +17,21 @@ class TrendyolEngine:
     def __init__(self, device):
         if device != "cuda":
             raise ValueError("This Trendyol worker requires CUDA")
-        self.model = VoxCPM.from_pretrained(
-            str(MODEL_PATH), load_denoiser=False, optimize=False, device=device, local_files_only=True
-        )
+        with gpu_lease():
+            self.model = VoxCPM.from_pretrained(
+                str(MODEL_PATH), load_denoiser=False, optimize=False, device=device, local_files_only=True
+            )
+            self.model.tts_model.to('cpu')
+            self.model.tts_model.base_lm.kv_cache = None
+            self.model.tts_model.residual_lm.kv_cache = None
+            torch.cuda.empty_cache()
         self.sample_rate = self.model.tts_model.sample_rate
 
     def stream(self, text, voice="default", seed=None):
+        with gpu_lease():
+            yield from self._stream(text, voice, seed)
+
+    def _stream(self, text, voice, seed):
         model = self.model.tts_model
         try:
             model.to("cuda")

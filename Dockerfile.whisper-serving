@@ -1,0 +1,13 @@
+# Reuse the existing deployed runtime; add the HTTP/WebSocket auth correction.
+FROM speaches-local:cuda
+COPY --chown=ubuntu src/speaches/config.py /home/ubuntu/speaches/src/speaches/config.py
+COPY --chown=ubuntu src/speaches/executors/extra_tts.py /home/ubuntu/speaches/src/speaches/executors/extra_tts.py
+COPY --chown=ubuntu src/speaches/routers/speech.py /home/ubuntu/speaches/src/speaches/routers/speech.py
+COPY --chown=ubuntu src/speaches/executors/transformers_stt.py /home/ubuntu/speaches/src/speaches/executors/transformers_stt.py
+COPY --chown=ubuntu src/speaches/executors/turkish/catalog.py /home/ubuntu/speaches/src/speaches/executors/turkish/catalog.py
+COPY --chown=ubuntu src/speaches/routers/stt.py /home/ubuntu/speaches/src/speaches/routers/stt.py
+COPY --chown=ubuntu src/speaches/dependencies.py /home/ubuntu/speaches/src/speaches/dependencies.py
+COPY --chown=ubuntu src/speaches/realtime/input_audio_buffer.py /home/ubuntu/speaches/src/speaches/realtime/input_audio_buffer.py
+COPY --chown=ubuntu src/speaches/types/realtime.py /home/ubuntu/speaches/src/speaches/types/realtime.py
+COPY --chown=ubuntu src/speaches/realtime/session_event_router.py /home/ubuntu/speaches/src/speaches/realtime/session_event_router.py
+COPY --chown=ubuntu src/speaches/executors/whisper/model_manager.py /home/ubuntu/speaches/src/speaches/executors/whisper/model_manager.py

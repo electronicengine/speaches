@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from faster_whisper import WhisperModel
 
+from speaches.hf_utils import get_model_repo_path
 from speaches.model_manager import SelfDisposingModel
 
 if TYPE_CHECKING:
@@ -27,8 +28,25 @@ class WhisperModelManager:
         self._lock = threading.Lock()
 
     def _load_fn(self, model_id: str) -> WhisperModel:
+        # Speaches already requires an installed model. Passing its remote ID
+        # to faster-whisper refreshes refs/main and can undo local deployments.
+        repo = get_model_repo_path(model_id)
+        if repo is None:
+            raise FileNotFoundError(f"Model is not installed locally: {model_id}")
+        main_ref = repo / "refs" / "main"
+        if main_ref.is_file():
+            model_path = (repo / "snapshots" / main_ref.read_text().strip()).resolve()
+            if not model_path.is_relative_to((repo / "snapshots").resolve()):
+                raise ValueError("Model revision points outside its snapshot directory")
+        else:
+            from speaches.executors.whisper.utils import model_registry
+
+            model_path = model_registry.get_model_files(model_id).model.parent
+        if not (model_path / "model.bin").is_file():
+            raise FileNotFoundError(f"Local model weights are missing: {model_id}")
         return WhisperModel(
-            model_id,
+            str(model_path),
+            local_files_only=True,
             device=self.whisper_config.inference_device,
             device_index=self.whisper_config.device_index,
             compute_type=self.whisper_config.compute_type,

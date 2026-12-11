@@ -178,3 +178,8 @@ speaches_debug
 # OS-specific
 Thumbs.db
 .DS_Store
+# Native unchanged-release inference logs and process state
+.transformers-stt-runtime/
+.native-gpu-runtime/
+.anka-runtime/
+.freya-runtime/

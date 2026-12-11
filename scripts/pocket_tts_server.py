@@ -18,11 +18,29 @@ from pydantic import BaseModel, Field
 import soxr
 import torch
 import uvicorn
+from native_gpu import gpu_lease
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_ID = "wite-tech/pocket-tts-turkish"
 VOICES = ("female_1", "female_2", "female_3", "male_1", "male_2", "male_3")
 logger = logging.getLogger("pocket-worker")
+
+
+class ParkedPocket:
+    def __init__(self, device):
+        self.device = device
+        self.model = TurkishTTS.from_pretrained(ROOT / 'downloads/pocket-tts-turkish', device='cpu')
+        self.sample_rate = self.model.sample_rate
+
+    def stream(self, text, voice='female_1', seed=None):
+        with gpu_lease():
+            try:
+                self.model._model.to(self.device)
+                yield from self.model.stream(text, voice=voice, seed=seed)
+            finally:
+                self.model._model.to('cpu')
+                self.model._states.clear()
+                torch.cuda.empty_cache()
 
 
 class Speech(BaseModel):
@@ -62,7 +80,7 @@ def create_app(device="cpu", *, model_id=MODEL_ID, voices=VOICES, loader=None, w
             model = (
                 loader(device)
                 if loader
-                else TurkishTTS.from_pretrained(ROOT / "downloads/pocket-tts-turkish", device=device)
+                else ParkedPocket(device)
             )
             for voice in voices:
                 for _ in model.stream("Merhaba.", voice=voice, seed=0):
@@ -86,7 +104,7 @@ def create_app(device="cpu", *, model_id=MODEL_ID, voices=VOICES, loader=None, w
         if body.sample_rate not in (8000, 16000, 24000, 48000):
             raise HTTPException(422, "Unsupported sample rate")
         if not slots.acquire(blocking=False):
-            raise HTTPException(429, "Pocket TTS capacity reached", headers={"Retry-After": "1"})
+            raise HTTPException(429, f"{worker_name} capacity reached", headers={"Retry-After": "1"})
         stopped = threading.Event()
         chunks = queue.Queue(maxsize=2)
         completion_lock = threading.Lock()
@@ -138,7 +156,7 @@ def create_app(device="cpu", *, model_id=MODEL_ID, voices=VOICES, loader=None, w
                         send((np.clip(tail, -1, 1) * 32767).astype("<i2").tobytes())
                     send(None)
             except Exception:
-                logger.error("Pocket TTS synthesis failed", exc_info=False)
+                logger.error("%s synthesis failed", worker_name, exc_info=False)
                 send(RuntimeError("Synthesis failed"))
             finally:
                 try:
@@ -169,7 +187,7 @@ def create_app(device="cpu", *, model_id=MODEL_ID, voices=VOICES, loader=None, w
             response_done()
             if isinstance(exc, asyncio.CancelledError):
                 raise
-            raise HTTPException(503, "Pocket TTS could not generate audio") from None
+            raise HTTPException(503, f"{worker_name} could not generate audio") from None
 
         async def audio():
             item = first

@@ -1,6 +1,6 @@
 from speaches.api_types import Model, ModelTask
 from speaches.dependencies import get_config
-from speaches.executors import pocket, trendyol
+from speaches.executors import pocket, trendyol, transformers_stt, extra_tts, chatterbox
 from speaches.executors.turkish.stt import AYAZ_LANGUAGES, AYAZ_MODEL
 
 EMA_ID = "canberkkkkkk/ema-lightning"
@@ -9,7 +9,7 @@ MIHU_ID = "mihuai/turkish-stt"
 
 def models(task: ModelTask | None = None) -> list[Model]:
     if not get_config().enable_turkish_models:
-        return pocket.models(get_config(), task) + trendyol.models(get_config(), task)
+        return pocket.models(get_config(), task) + trendyol.models(get_config(), task) + transformers_stt.models(task) + extra_tts.models(get_config(), task) + chatterbox.models(get_config(), task)
     items = [
         Model(
             id="duxx/turkish-stt-zipformer",
@@ -51,4 +51,7 @@ def models(task: ModelTask | None = None) -> list[Model]:
         [item for item in items if task is None or item.task == task]
         + pocket.models(get_config(), task)
         + trendyol.models(get_config(), task)
+        + transformers_stt.models(task)
+        + extra_tts.models(get_config(), task)
+        + chatterbox.models(get_config(), task)
     )

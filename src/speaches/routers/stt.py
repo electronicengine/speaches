@@ -179,6 +179,15 @@ async def transcribe_file(
     hotwords: Annotated[str | None, Form()] = None,
     vad_filter: Annotated[bool | None, Form()] = None,
 ) -> Response | StreamingResponse:
+    from speaches.executors import transformers_stt
+
+    if model == transformers_stt.MODEL:
+        return await transformers_stt.transcription(config, file, {
+            'model': model, 'language': language, 'prompt': prompt,
+            'response_format': response_format, 'temperature': temperature,
+            'stream': stream, 'hotwords': hotwords,
+            'timestamp_granularities[]': 'word' if 'word' in timestamp_granularities else 'segment',
+        })
     if model in ("mihuai/turkish-stt", "duxx/turkish-stt-zipformer", AYAZ_MODEL):
         runtime = request.app.state.turkish
         if runtime is None:

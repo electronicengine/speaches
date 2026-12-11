@@ -5,14 +5,10 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
-$composeArgs = @('compose', '-f', (Join-Path $projectRoot 'compose.cuda.yaml'), '-f', (Join-Path $projectRoot 'compose.local.yaml'))
-$logs = & docker @composeArgs logs --no-color --tail 150 tunnel 2>&1
-if ($LASTEXITCODE -ne 0) { throw 'Cannot read tunnel logs' }
-$urls = [regex]::Matches(($logs -join "`n"), 'https://[a-z0-9-]+\.trycloudflare\.com')
-if ($urls.Count -eq 0) { throw 'Tunnel URL is not ready' }
+$tunnelUrl = & (Join-Path $PSScriptRoot 'get-tunnel-url.ps1')
 $keyLine = Get-Content (Join-Path $projectRoot '.env') | Where-Object { $_ -match '^API_KEY=.' } | Select-Object -First 1
 if (-not $keyLine) { throw 'API_KEY is missing from .env' }
-$settings = @{ url = $urls[$urls.Count - 1].Value; key = $keyLine.Substring(8); stt_model = $SttModel } | ConvertTo-Json -Compress
+$settings = @{ url = $tunnelUrl; key = $keyLine.Substring(8); stt_model = $SttModel } | ConvertTo-Json -Compress
 $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($settings))
 $python = @'
 import base64, json, urllib.request, urllib.error, uuid, time

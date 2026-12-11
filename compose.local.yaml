@@ -1,11 +1,17 @@
 services:
   speaches:
-    image: speaches-local:cuda
+    image: speaches-verasist:cuda
     build:
       platforms: !override
         - linux/amd64
       args:
         BASE_IMAGE: nvidia/cuda:12.6.3-cudnn-runtime-ubuntu24.04
+    environment:
+      WHISPER__INFERENCE_DEVICE: cuda
+      WHISPER__COMPUTE_TYPE: float16
+      WHISPER__TTL: "-1"
+    volumes:
+      - ./model_aliases.json:/home/ubuntu/speaches/model_aliases.json:ro
     healthcheck:
       test: ["CMD-SHELL", 'curl --fail --silent -H "Authorization: Bearer $$API_KEY" http://127.0.0.1:8000/health >/dev/null']
       start_period: 20m
